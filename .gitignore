@@ -1,0 +1,21 @@
+# 构建产物
+build/
+out/
+app/out/
+*.apk
+
+# 签名私钥（每台机器自己生成，不进仓库）
+self.jks
+app/self.jks
+*.keystore
+
+# 本地运行数据
+*.log
+*.pid
+*.new
+
+# Python / 编辑器 / 系统
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

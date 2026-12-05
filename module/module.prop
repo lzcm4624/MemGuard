@@ -1,0 +1,6 @@
+id=memguard
+name=MemGuard 运存卫士
+version=v1.1.1
+versionCode=111
+author=MemGuard
+description=看清谁在占运存，可结束、可限制启动；还能对应用做后台压缩 / 冻结 / 冻结后回收。内置 WebUI，支持 Magisk / KernelSU / APatch。

@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0e14">
+<title>MemGuard 运存卫士</title>
+<style>
+:root{
+  --bg:#0b0e14; --card:#151a23; --card2:#1b2230; --line:#232a38;
+  --fg:#e8edf6; --dim:#8b98ad; --dim2:#5f6b7f;
+  --accent:#4f8cff; --accent2:#2f6cf0;
+  --good:#35c98a; --warn:#f0a63c; --bad:#f2565d;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);
+  font-family:-apple-system,"HarmonyOS Sans SC","Noto Sans CJK SC",system-ui,sans-serif;
+  font-size:14px;-webkit-font-smoothing:antialiased}
+body{padding-bottom:env(safe-area-inset-bottom)}
+
+header{position:sticky;top:0;z-index:20;background:rgba(11,14,20,.94);
+  backdrop-filter:blur(14px);border-bottom:1px solid var(--line);
+  padding:calc(env(safe-area-inset-top) + 10px) 14px 0}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{font-size:16px;font-weight:650;letter-spacing:.3px}
+.brand small{color:var(--dim2);font-weight:400;font-size:11px;margin-left:4px}
+.btn{border:0;border-radius:10px;padding:8px 13px;font-size:13px;font-weight:600;
+  background:var(--card2);color:var(--fg);cursor:pointer;transition:.15s}
+.btn:active{transform:scale(.96);opacity:.85}
+.btn.primary{background:linear-gradient(180deg,var(--accent),var(--accent2));color:#fff}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--dim)}
+.btn:disabled{opacity:.45}
+
+.membar{height:8px;border-radius:6px;background:#1d2431;margin:12px 0 6px;overflow:hidden}
+.membar>i{display:block;height:100%;width:0;border-radius:6px;
+  background:linear-gradient(90deg,#2f6cf0,#4f8cff 60%,#7aa9ff);transition:width .4s}
+.memmeta{display:flex;justify-content:space-between;font-size:11.5px;color:var(--dim);padding-bottom:9px}
+
+nav{display:flex;gap:6px;padding-bottom:9px;overflow-x:auto;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:0 0 auto;border:0;background:transparent;color:var(--dim);
+  padding:7px 13px;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer}
+nav button.on{background:var(--card2);color:var(--fg)}
+nav button .n{color:var(--dim2);font-weight:500;font-size:11px;margin-left:3px}
+
+main{padding:12px 12px 90px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+  overflow:hidden;margin-bottom:10px}
+.searchwrap{padding:0 2px 10px}
+.search{width:100%;background:var(--card);border:1px solid var(--line);border-radius:11px;
+  padding:10px 12px;color:var(--fg);font-size:13.5px;outline:none}
+.search:focus{border-color:var(--accent)}
+
+.row{display:flex;align-items:center;gap:10px;padding:11px 13px;border-bottom:1px solid var(--line);
+  cursor:pointer}
+.row:last-child{border-bottom:0}
+.row:active{background:var(--card2)}
+.row .ic{width:34px;height:34px;border-radius:9px;flex:0 0 auto;display:flex;align-items:center;
+  justify-content:center;font-size:12px;font-weight:700;color:#fff;
+  background:linear-gradient(160deg,#33405a,#242c3c);overflow:hidden}
+.row .ic img{width:100%;height:100%;object-fit:cover}
+.row .mid{flex:1;min-width:0}
+.row .t1{font-size:14px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .t2{font-size:11.5px;color:var(--dim2);margin-top:2px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;font-family:ui-monospace,monospace}
+.row .right{text-align:right;flex:0 0 auto}
+.row .sz{font-size:13.5px;font-weight:650;font-variant-numeric:tabular-nums}
+.row .sz.hot{color:var(--warn)} .row .sz.vhot{color:var(--bad)}
+.row .sub{font-size:11px;color:var(--dim2);margin-top:2px}
+
+.tag{display:inline-block;font-size:10.5px;padding:1px 6px;border-radius:6px;
+  margin-left:5px;vertical-align:1px;font-weight:600}
+.tag.sys{background:#2a3244;color:#9aa8bf}
+.tag.prot{background:rgba(242,86,93,.14);color:#ff8890}
+.tag.t1{background:rgba(240,166,60,.15);color:#f0b45c}
+.tag.t2{background:rgba(79,140,255,.16);color:#7fabff}
+.tag.t3{background:rgba(242,86,93,.16);color:#ff7f87}
+
+.sect{padding:11px 13px 4px;font-size:12px;color:var(--dim);font-weight:600;letter-spacing:.3px}
+
+.empty{padding:46px 20px;text-align:center;color:var(--dim2);font-size:13px;line-height:1.7}
+.log{font-family:ui-monospace,SFMono-Regular,monospace;font-size:11.5px;color:#a9b6cc;
+  white-space:pre-wrap;word-break:break-all;padding:12px 13px;max-height:60vh;overflow:auto;line-height:1.6}
+
+/* 底部动作面板 */
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:40;opacity:0;
+  pointer-events:none;transition:.2s}
+.mask.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;background:var(--card);
+  border-radius:20px 20px 0 0;border-top:1px solid var(--line);
+  padding:16px 14px calc(env(safe-area-inset-bottom) + 16px);
+  transform:translateY(105%);transition:transform .24s cubic-bezier(.3,.9,.3,1);max-height:82vh;
+  overflow:auto}
+.sheet.on{transform:translateY(0)}
+.sheet h3{margin:0 0 2px;font-size:16px;font-weight:650;word-break:break-all}
+.sheet .pkg{font-size:11.5px;color:var(--dim2);font-family:ui-monospace,monospace;
+  word-break:break-all;margin-bottom:14px}
+.sheet .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.sheet .opt{display:flex;flex-direction:column;gap:3px;padding:11px 12px;border-radius:12px;
+  background:var(--card2);border:1px solid var(--line);cursor:pointer;text-align:left;color:var(--fg)}
+.sheet .opt:active{transform:scale(.98)}
+.sheet .opt.on{border-color:var(--accent);background:rgba(79,140,255,.12)}
+.sheet .opt b{font-size:13.5px;font-weight:650}
+.sheet .opt span{font-size:11px;color:var(--dim2);line-height:1.45}
+.sheet .wide{grid-column:1/-1}
+.sheet .danger{background:rgba(242,86,93,.12);border-color:rgba(242,86,93,.35)}
+.sheet .danger b{color:#ff8b92}
+.sheet .close{width:100%;margin-top:6px}
+.sheet .sect2{font-size:11.5px;color:var(--dim);font-weight:650;margin:14px 2px 7px;display:flex;
+  align-items:baseline;gap:7px;letter-spacing:.3px}
+.sheet .sect2 i{font-style:normal;font-weight:400;color:var(--dim2);font-size:11px}
+.sheet .opt:disabled{opacity:.42;cursor:not-allowed}
+.sheet .tip{font-size:11.5px;color:var(--dim2);line-height:1.65;margin:10px 2px 12px}
+
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);
+  transform:translate(-50%,20px);background:#222a38;color:#fff;padding:10px 16px;
+  border-radius:12px;font-size:13px;z-index:60;opacity:0;pointer-events:none;
+  transition:.22s;max-width:88vw;text-align:center;box-shadow:0 8px 28px rgba(0,0,0,.5)}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.busy{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;
+  background:rgba(6,9,14,.6);font-size:13.5px;color:#cfd9ea;gap:10px}
+.busy.on{display:flex}
+.spin{width:17px;height:17px;border:2px solid #33405a;border-top-color:var(--accent);
+  border-radius:50%;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="top">
+    <div class="brand">MemGuard<small id="ver"></small></div>
+    <div style="display:flex;gap:8px">
+      <button class="btn" id="btnRefresh">刷新</button>
+      <button class="btn primary" id="btnClean">结束后台</button>
+    </div>
+  </div>
+  <div class="membar"><i id="memfill"></i></div>
+  <div class="memmeta"><span id="memleft">读取中…</span><span id="memright"></span></div>
+  <nav>
+    <button data-tab="apps" class="on">应用<span class="n" id="nApps"></span></button>
+    <button data-tab="procs">进程<span class="n" id="nProcs"></span></button>
+    <button data-tab="rules">规则<span class="n" id="nRules"></span></button>
+    <button data-tab="log">日志</button>
+  </nav>
+</header>
+
+<main>
+  <div id="pane-apps">
+    <div class="searchwrap"><input class="search" id="qApps" placeholder="搜索应用名或包名"></div>
+    <div class="card" id="listApps"></div>
+  </div>
+
+  <div id="pane-procs" hidden>
+    <div class="searchwrap"><input class="search" id="qProcs" placeholder="搜索进程名"></div>
+    <div class="card" id="listProcs"></div>
+  </div>
+
+  <div id="pane-rules" hidden>
+    <div class="sect">已设置的防启动规则 · 开机自动生效</div>
+    <div class="card" id="listRules"></div>
+    <div style="padding:10px 2px">
+      <button class="btn ghost" id="btnEnforce" style="width:100%">立即重新应用全部规则</button>
+    </div>
+  </div>
+
+  <div id="pane-log" hidden>
+    <div class="card"><div class="log" id="logBox">读取中…</div></div>
+  </div>
+</main>
+
+<div class="mask" id="mask"></div>
+<div class="sheet" id="sheet"></div>
+<div id="toast"></div>
+<div class="busy" id="busy"><div class="spin"></div><span id="busyText">处理中</span></div>
+
+<script>
+const TOKEN = "__MG_TOKEN__";
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+
+let procs = [], apps = [], rules = {}, labels = {}, icons = {};
+let caps = {}, tombst = {};
+let tab = "apps", mode = "pkg";     // sheet 模式：pkg / proc
+let cur = null;
+
+/* ---------------- 工具 ---------------- */
+const fmtKB = kb => kb >= 1048576 ? (kb/1048576).toFixed(2)+" GB"
+                : kb >= 1024 ? (kb/1024).toFixed(kb >= 102400 ? 0 : 1)+" MB"
+                : kb+" KB";
+function toast(msg){
+  const t = $("#toast"); t.textContent = msg; t.classList.add("on");
+  clearTimeout(t._h);
+  t._h = setTimeout(()=>t.classList.remove("on"), msg.length > 36 ? 5600 : 2400);
+}
+function busy(on, text){
+  $("#busy").classList.toggle("on", !!on);
+  if (text) $("#busyText").textContent = text;
+}
+async function api(path, opts){
+  opts = opts || {};
+  const headers = Object.assign({"x-mg-token": TOKEN}, opts.headers || {});
+  if (opts.form){
+    headers["Content-Type"] = "application/x-www-form-urlencoded";
+    opts.body = new URLSearchParams(opts.form).toString();
+    opts.method = opts.method || "POST";
+  }
+  const r = await fetch(path, {method: opts.method || "GET", headers, body: opts.body});
+  let j;
+  try { j = await r.json(); } catch(e){ throw new Error("响应解析失败 HTTP "+r.status); }
+  if (!r.ok && !j.error) throw new Error("HTTP "+r.status);
+  return j;
+}
+const tierName = t => t===1 ? "限制后台" : t===2 ? "已暂停" : t===3 ? "已禁用"
+                  : t===4 ? "压缩" : t===5 ? "冻结" : t===6 ? "冻结+回收" : "";
+const stateName = st => st==="frozen" ? "已冻结" : st==="compressed" ? "已压缩"
+                    : st==="foreground" ? "前台" : "后台静置";
+function stateTag(pkg){
+  const t = tombst[pkg];
+  if (!t || (t.state !== "frozen" && t.state !== "compressed")) return "";
+  const cls = t.state === "frozen" ? "t2" : "t1";
+  return `<span class="tag ${cls}">${t.state==="frozen"?"冻结中":"已压缩"}</span>`;
+}
+function tierTag(t){
+  if (!t) return "";
+  return `<span class="tag t${t}">${tierName(t)}</span>`;
+}
+function nameOf(pkg){
+  if (labels[pkg]) return labels[pkg];
+  return pkg;
+}
+function initial(s){ return (s||"?").trim().charAt(0).toUpperCase() || "?"; }
+
+/* ---------------- 头部 ---------------- */
+function renderMem(mem){
+  if (!mem || !mem.total_kb) return;
+  const used = mem.total_kb - mem.avail_kb;
+  const pct = Math.max(0, Math.min(100, used*100/mem.total_kb));
+  $("#memfill").style.width = pct.toFixed(1)+"%";
+  $("#memfill").style.background = pct > 88
+    ? "linear-gradient(90deg,#c8353c,#f2565d)" : pct > 72
+    ? "linear-gradient(90deg,#c8802a,#f0a63c)"
+    : "linear-gradient(90deg,#2f6cf0,#4f8cff 60%,#7aa9ff)";
+  $("#memleft").textContent = `已用 ${fmtKB(used)} / ${fmtKB(mem.total_kb)} · ${pct.toFixed(0)}%`;
+  $("#memright").textContent = `可用 ${fmtKB(mem.avail_kb)}`;
+}
+
+/* ---------------- 应用列表 ---------------- */
+function renderApps(){
+  const q = ($("#qApps").value || "").toLowerCase().trim();
+  let list = apps.slice();
+  if (q) list = list.filter(a => a.pkg.toLowerCase().includes(q) ||
+                                (labels[a.pkg]||"").toLowerCase().includes(q));
+  const box = $("#listApps");
+  if (!list.length){
+    box.innerHTML = `<div class="empty">${q ? "没有匹配的应用" : "暂无运行中的应用"}</div>`;
+    return;
+  }
+  box.innerHTML = list.map(a => {
+    const label = nameOf(a.pkg);
+    const hot = a.pss_kb >= 512000 ? "vhot" : a.pss_kb >= 204800 ? "hot" : "";
+    const icon = icons[a.pkg]
+      ? `<img src="${icons[a.pkg]}" alt="">` : initial(label);
+    const tags = (a.prot ? `<span class="tag prot">保护</span>` : "") +
+                 stateTag(a.pkg) + tierTag(rules[a.pkg] || a.tier);
+    return `<div class="row" data-pkg="${a.pkg}">
+      <div class="ic">${icon}</div>
+      <div class="mid">
+        <div class="t1">${escapeHtml(label)}${tags}</div>
+        <div class="t2">${escapeHtml(a.pkg)} · ${a.nproc} 个进程</div>
+      </div>
+      <div class="right">
+        <div class="sz ${hot}">${fmtKB(a.pss_kb)}</div>
+        <div class="sub">PSS</div>
+      </div>
+    </div>`;
+  }).join("");
+  box.querySelectorAll(".row").forEach(el => el.onclick = () => openPkg(el.dataset.pkg));
+}
+
+/* ---------------- 进程列表 ---------------- */
+function renderProcs(){
+  const q = ($("#qProcs").value || "").toLowerCase().trim();
+  let list = procs.slice();
+  if (q) list = list.filter(p => (p.name+" "+p.pkg+" "+p.cmd).toLowerCase().includes(q));
+  const box = $("#listProcs");
+  if (!list.length){
+    box.innerHTML = `<div class="empty">${q ? "没有匹配的进程" : "暂无数据"}</div>`;
+    return;
+  }
+  box.innerHTML = list.map(p => {
+    const title = p.pkg ? nameOf(p.pkg) : p.name;
+    const sub = p.pkg ? `${p.cmd.split(" ")[0].split("/").pop()} · pid ${p.pid}` : `pid ${p.pid} · uid ${p.uid}`;
+    const hot = p.pss_kb >= 512000 ? "vhot" : p.pss_kb >= 204800 ? "hot" : "";
+    const tags = (p.app ? "" : `<span class="tag sys">系统</span>`) +
+                 (p.prot ? `<span class="tag prot">保护</span>` : "") + tierTag(rules[p.pkg] || p.tier);
+    return `<div class="row" data-pid="${p.pid}">
+      <div class="ic">${initial(title)}</div>
+      <div class="mid">
+        <div class="t1">${escapeHtml(title)}${tags}</div>
+        <div class="t2">${escapeHtml(sub)}</div>
+      </div>
+      <div class="right">
+        <div class="sz ${hot}">${fmtKB(p.pss_kb)}</div>
+        <div class="sub">${p.state} · ${p.threads}i</div>
+      </div>
+    </div>`;
+  }).join("");
+  box.querySelectorAll(".row").forEach(el => {
+    el.onclick = () => openProc(parseInt(el.dataset.pid, 10));
+  });
+}
+
+/* ---------------- 规则列表 ---------------- */
+function renderRules(){
+  const list = Object.keys(rules).map(k => ({pkg:k, tier:rules[k]}))
+    .sort((a,b) => b.tier - a.tier || a.pkg.localeCompare(b.pkg));
+  $("#nRules").textContent = list.length || "";
+  const box = $("#listRules");
+  if (!list.length){
+    box.innerHTML = `<div class="empty">还没有规则<br><span style="color:#4a5568">在「应用」里点一个应用，选「限制后台 / 暂停 / 禁用」</span></div>`;
+    return;
+  }
+  box.innerHTML = list.map(r => {
+    const running = apps.find(a => a.pkg === r.pkg);
+    return `<div class="row" data-rule="${r.pkg}">
+      <div class="ic">${initial(nameOf(r.pkg))}</div>
+      <div class="mid">
+        <div class="t1">${escapeHtml(nameOf(r.pkg))}${stateTag(r.pkg)}${tierTag(r.tier)}</div>
+        <div class="t2">${escapeHtml(r.pkg)}${running ? " · 运行中 "+fmtKB(running.pss_kb) : " · 未运行"}</div>
+      </div>
+      <div class="right"><div class="sub">修改</div></div>
+    </div>`;
+  }).join("");
+  box.querySelectorAll(".row").forEach(el => el.onclick = () => openPkg(el.dataset.rule));
+}
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+/* ---------------- 底部面板 ---------------- */
+function closeSheet(){
+  $("#sheet").classList.remove("on");
+  $("#mask").classList.remove("on");
+}
+function sheetHTML(title, pkg, body){
+  return `<h3>${escapeHtml(title)}</h3>
+    <div class="pkg">${escapeHtml(pkg)}</div>${body}
+    <button class="btn ghost close" onclick="closeSheet()">关闭</button>`;
+}
+function openPkg(pkg){
+  const a = apps.find(x => x.pkg === pkg);
+  const tier = rules[pkg] || 0;
+  const prot = a && a.prot;
+  mode = "pkg"; cur = pkg;
+  const mem = a ? fmtKB(a.pss_kb) : "未运行";
+  const rt = tombst[pkg];
+  const canCompress = caps.compress_ok !== false;
+  const body = `
+    <div class="sect2">后台处置 <i>应用能正常打开，只是后台被管住</i></div>
+    <div class="grid">
+      <button class="opt ${tier===4?"on":""}" data-tier="4" ${canCompress?"":"disabled"}>
+        <b>压缩</b><span>${canCompress ? "冷页换到 zram，回来还是热的" : "这台设备不支持"}</span></button>
+      <button class="opt ${tier===5?"on":""}" data-tier="5">
+        <b>冻结</b><span>后台直接停住，收不到推送</span></button>
+      <button class="opt ${tier===6?"on":""}" data-tier="6">
+        <b>冻结+回收</b><span>冻满 5 分钟没唤醒就结束</span></button>
+    </div>
+    <div class="sect2">防启动 <i>落成系统状态，重启后依然生效</i></div>
+    <div class="grid">
+      <button class="opt ${tier===1?"on":""}" data-tier="1">
+        <b>限制后台</b><span>结束一次 + 禁止后台运行</span></button>
+      <button class="opt ${tier===2?"on":""}" data-tier="2">
+        <b>暂停</b><span>图标变灰，点不开</span></button>
+      <button class="opt ${tier===3?"on":""}" data-tier="3">
+        <b>禁用</b><span>彻底停用，最省内存</span></button>
+    </div>
+    <div class="grid">
+      <button class="opt wide ${tier===0?"on":""}" data-tier="0">
+        <b>恢复默认</b><span>解除所有限制，正在冻结的会先解冻</span></button>
+      <button class="opt wide danger" data-kill="1" ${prot?"disabled":""}>
+        <b>${prot ? "受保护，不能结束" : "只结束这一次"}</b>
+        <span>不加规则，系统之后可以重新拉起</span></button>
+    </div>
+    <div class="tip">
+      当前占用 ${mem}${rt ? " · " + stateName(rt.state) : ""}。
+      压缩/冻结都是「退到后台静置 10 秒」之后才动手，切回去立刻恢复。
+    </div>`;
+  showSheet(sheetHTML(nameOf(pkg), pkg, body));
+}
+function openProc(pid){
+  const p = procs.find(x => x.pid === pid);
+  if (!p) return;
+  mode = "proc"; cur = p;
+  const title = p.pkg ? nameOf(p.pkg) : p.name;
+  const body = `
+    <div class="grid">
+      <button class="opt wide danger" data-killpid="1" ${(!p.app||p.prot)?"disabled":""}>
+        <b>${(!p.app||p.prot) ? "系统进程，不能结束" : "结束这个进程"}</b>
+        <span>${escapeHtml(p.cmd.slice(0,120) || p.name)}</span></button>
+      ${p.pkg ? `<button class="opt wide" data-jump="${p.pkg}">
+        <b>按应用处理</b><span>打开该应用的规则面板</span></button>` : ""}
+    </div>
+    <div style="font-size:11.5px;color:var(--dim2);line-height:1.7;margin:6px 2px 12px">
+      pid ${p.pid} · uid ${p.uid} · PSS ${fmtKB(p.pss_kb)} · RSS ${fmtKB(p.rss_kb)}<br>
+      oom_score_adj ${p.oom} · 线程 ${p.threads} · 状态 ${p.state}
+    </div>`;
+  showSheet(sheetHTML(title, p.pkg || p.cmd || p.name, body));
+}
+function showSheet(html){
+  const s = $("#sheet");
+  s.innerHTML = html;
+  s.classList.add("on");
+  $("#mask").classList.add("on");
+  s.querySelectorAll("[data-tier]").forEach(b => b.onclick = () => setTier(cur, +b.dataset.tier));
+  const k = s.querySelector("[data-kill]");
+  if (k) k.onclick = () => killPkg(cur);
+  const kp = s.querySelector("[data-killpid]");
+  if (kp) kp.onclick = () => killPid(cur.pid);
+  const j = s.querySelector("[data-jump]");
+  if (j) j.onclick = () => { closeSheet(); setTimeout(()=>openPkg(j.dataset.jump), 220); };
+}
+$("#mask").onclick = closeSheet;
+
+/* ---------------- 动作 ---------------- */
+async function setTier(pkg, tier){
+  busy(true, tier >= 4 ? "正在设置后台处置…" : (tier ? "正在应用规则…" : "正在恢复…"));
+  try{
+    const r = await api("/api/rule", {form:{pkg, tier}});
+    if (r.ok){
+      if (tier) rules[pkg] = tier; else delete rules[pkg];
+      toast(tier ? "已设置：" + tierName(tier) : "已恢复默认");
+    } else {
+      toast("未完全生效：" + (r.msg || r.error || "未知原因"));
+      if (tier && rules[pkg] === tier) delete rules[pkg];
+    }
+  } catch(e){ toast("失败：" + e.message); }
+  busy(false);
+  closeSheet();
+  await loadAll();
+}
+async function killPkg(pkg){
+  busy(true, "正在结束…");
+  try{
+    const r = await api("/api/kill", {form:{pkgs: pkg}});
+    toast(r.done > 0 ? "已结束" : ("没结束：" + (r.detail||"未知")));
+  } catch(e){ toast("失败：" + e.message); }
+  busy(false); closeSheet(); await loadAll();
+}
+async function killPid(pid){
+  busy(true, "正在结束…");
+  try{
+    const r = await api("/api/kill", {form:{pids: String(pid)}});
+    toast(r.done > 0 ? "已结束 pid "+pid : ("没结束：" + (r.detail||"未知")));
+  } catch(e){ toast("失败：" + e.message); }
+  busy(false); closeSheet(); await loadAll();
+}
+$("#btnClean").onclick = async () => {
+  if (!confirm("结束后台应用？\n只结束 oom 等级较高的可回收进程，正在用的应用不受影响。")) return;
+  busy(true, "正在清理后台…");
+  try{
+    const r = await api("/api/clean", {form:{level:"safe"}});
+    toast(r.done ? `已结束 ${r.done} 个应用，约 ${fmtKB(r.est_kb)}` : "没有可结束的后台应用");
+  } catch(e){ toast("失败：" + e.message); }
+  busy(false); await loadAll();
+};
+$("#btnEnforce").onclick = async () => {
+  busy(true, "正在重新应用…");
+  try{
+    const r = await api("/api/enforce", {method:"POST"});
+    toast("已重新应用 " + r.applied + " 条规则");
+  } catch(e){ toast("失败：" + e.message); }
+  busy(false); await loadAll();
+};
+
+/* ---------------- 数据加载 ---------------- */
+async function loadAll(){
+  try{
+    const [ap, rl, st] = await Promise.all([
+      api("/api/apps?fresh=1"),
+      api("/api/rules"),
+      api("/api/state")
+    ]);
+    apps = ap.apps || [];
+    rules = {};
+    (rl.rules || []).forEach(r => rules[r.pkg] = r.tier);
+    if (st && st.mem) renderMem(st.mem);
+    caps = (st && st.caps) || {};
+    tombst = (st && st.tomb) || {};
+    if (st && st.version) $("#ver").textContent = "v" + st.version;
+    $("#nApps").textContent = apps.length || "";
+    renderApps(); renderRules();
+    if (tab === "procs") await loadProcs();
+    if (tab === "log") await loadLog();
+  } catch(e){
+    toast("连接守护进程失败：" + e.message);
+    $("#memleft").textContent = "守护进程未运行";
+  }
+}
+async function loadProcs(){
+  try{
+    const d = await api("/api/procs?fresh=1&limit=400");
+    procs = d.procs || [];
+    if (d.mem) renderMem(d.mem);
+    $("#nProcs").textContent = procs.length || "";
+    renderProcs();
+  } catch(e){ toast("进程读取失败：" + e.message); }
+}
+async function loadLog(){
+  try{
+    const d = await api("/api/log?n=250");
+    const box = $("#logBox");
+    box.textContent = d.log || "（暂无日志）";
+    box.scrollTop = box.scrollHeight;
+  } catch(e){ $("#logBox").textContent = "读取失败：" + e.message; }
+}
+
+/* ---------------- 标签切换 ---------------- */
+$$("nav button").forEach(b => b.onclick = () => {
+  tab = b.dataset.tab;
+  $$("nav button").forEach(x => x.classList.toggle("on", x === b));
+  ["apps","procs","rules","log"].forEach(t => $("#pane-"+t).hidden = (t !== tab));
+  if (tab === "procs") loadProcs();
+  if (tab === "log") loadLog();
+  if (tab === "rules") renderRules();
+});
+$("#btnRefresh").onclick = async () => { busy(true,"刷新中"); await loadAll(); busy(false); };
+$("#qApps").oninput = renderApps;
+$("#qProcs").oninput = renderProcs;
+
+/* ---------------- 图标 / 名称桥（App 壳注入） ---------------- */
+function tryBridge(){
+  const B = window.MemGuardBridge;
+  if (!B) return;
+  try{
+    const info = JSON.parse(B.packages() || "[]");
+    info.forEach(it => {
+      if (it.label) labels[it.pkg] = it.label;
+      if (it.icon) icons[it.pkg] = "data:image/png;base64," + it.icon;
+    });
+    renderApps(); renderRules();
+  } catch(e){ /* 桥不可用就继续用包名 */ }
+}
+
+/* ---------------- 启动 ---------------- */
+tryBridge();
+loadAll();
+setInterval(() => {
+  if ($("#sheet").classList.contains("on")) return;
+  if (tab === "apps" || tab === "procs") loadAll();
+}, 8000);
+</script>
+</body>
+</html>
