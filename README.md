@@ -125,8 +125,8 @@ su -c 'setprop ctl.restart zygote'   # 软重启
 
 ### 步骤
 
-1. 刷入模块 `MemGuard-v1.0.0.zip`（Magisk App 里「从本地安装」）
-2. 安装 `MemGuard-1.0.0.apk`
+1. 刷入模块 `MemGuard-v1.1.1.zip`（Magisk App 里「从本地安装」）
+2. 安装 `MemGuard-1.1.1.apk`
 3. 重启手机（或者刷完模块后直接在 App 里点「用 root 启动守护进程」）
 4. 打开 MemGuard App
 
