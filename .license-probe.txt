@@ -1,0 +1,4 @@
+line one with    internal spaces
+    indented four
+	indented tab
+a very long unwrapped line that goes on and on and on and on and on and on and on and on and on and on and on and on and on and on and on and on and on and on and on and on and on and on and should stay exactly one line without wrapping
