@@ -40,7 +40,7 @@ su -c 'TOKEN=$(cat /data/adb/memguard/token); \
 
 预期：
 
-- `/health` 返回 `{"ok":true,"v":"1.0.0"}`
+- `/health` 返回 `{"ok":true,"v":"1.1.1"}`
 - `/api/apps` 里的应用数量与「设置 → 应用」里正在运行的应用数量量级一致
 - 列表里出现 `com.android.systemui` 一类的包时标「保护」
 
